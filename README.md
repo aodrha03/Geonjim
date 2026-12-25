@@ -81,4 +81,4 @@ Rust 서버 하나가 화면까지 내보내요. 컴퓨터에 Rust를 깔지 않
 
 ## 라이선스
 
-[MIT](LICENSE) · 만든 사람 [이명균](https://github.com/aodrha03) · [hatility (하틸리티)](https://github.com/hatility). 함께 쓴 것은 [NOTICE](NOTICE.md)에 있어요.
+[MIT](LICENSE) · 만든 사람 [이명균](https://github.com/aodrha03) · 함께 쓴 것은 [NOTICE](NOTICE.md)에 있어요.
