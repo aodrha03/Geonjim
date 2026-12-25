@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>건짐</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body data-page="home">
+<!-- 아이콘: Lucide (ISC · MIT). 전문은 /licenses.txt -->
+<svg class="icons" aria-hidden="true">
+  <symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-layout-grid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+  <symbol id="i-square-plus" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 12h8"/><path d="M12 8v8"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+  <symbol id="i-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></symbol>
+  <symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+  <symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-float" viewBox="0 0 34 66"><path d="M17 2v20" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path fill="#ff7a45" d="M3 36a14 14 0 0 1 28 0z"/><path fill="var(--belly, #fff)" d="M3 36h28a14 14 0 0 1-28 0z"/><path fill="#0a3442" d="M3 34h28v4H3z"/><path d="M17 50v14" stroke="#0a3442" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="i-boot" viewBox="0 0 74 84"><path fill="#0b5b78" d="M14 6h28v44c0 5 4 7 10 8 12 2 18 8 18 18H14z"/><path fill="#7bdcf1" d="M14 6h28v11H14z"/><path fill="#0a3442" d="M12 74h60v4a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4z"/></symbol>
+  <symbol id="i-bottle" viewBox="0 0 54 92"><path fill="#b98a58" d="M20 2h14v14H20z"/><path fill="#d6f4fb" stroke="#0b7391" stroke-width="3.5" d="M19 15h16v13c0 6 12 9 12 21v32a8 8 0 0 1-8 8H15a8 8 0 0 1-8-8V49c0-12 12-15 12-21z"/><rect x="15" y="50" width="24" height="29" rx="3" fill="#fff"/><path d="M20 58h14M20 64h14M20 70h8" stroke="#0b7391" stroke-width="2.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-fish" viewBox="0 0 104 62"><path fill="#ff7a45" d="M4 31C16 8 50 2 74 24L98 8c-5 14-5 32 0 46L74 38C50 60 16 54 4 31z"/><path fill="#fff" d="M8 36c12 16 44 20 66 2-22 6-46 6-66-2z"/><circle cx="24" cy="26" r="4.5" fill="#0a3442"/><path d="M38 17c5 8 5 20 0 28" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="i-shell" viewBox="0 0 60 54"><path fill="#ffb693" d="M30 4C14 4 4 16 4 28c0 6 3 11 8 14l6 8h24l6-8c5-3 8-8 8-14C56 16 46 4 30 4z"/><path d="M30 10v34M20 13l4 32M40 13l-4 32M11 21l8 23M49 21l-8 23" stroke="#fff" stroke-width="3" stroke-linecap="round"/></symbol>
+</svg>
+
+<header><h1><a href="#/" id="logo" aria-label="건짐"><svg viewBox="0 0 213 106" aria-hidden="true">
+  <path class="ink" d="M3 15H48L41 59M89 1V67M61 36H89M21 67V95H98.5M115 15H176M147 15C147 32 134 45 113 53M139 33C146 42 159 49 176 53M203 1V57"/>
+  <clipPath id="frame"><rect x="127" y="66" width="85" height="39" rx="7"/></clipPath>
+  <g class="pic"><g clip-path="url(#frame)"><path class="sky" d="M127 66h85v39h-85z"/><circle cx="192" cy="79" r="6.4"/><path class="hill" d="M121 109 152 77l17 19 10-8 32 21z"/></g></g>
+</svg></a></h1></header>
+
+<nav aria-label="메뉴">
+  <a href="#/" data-to="home"><svg aria-hidden="true"><use href="#i-house"/></svg><span>홈</span></a>
+  <a href="#/all" data-to="all"><svg aria-hidden="true"><use href="#i-layout-grid"/></svg><span>모아보기</span></a>
+  <button type="button" id="plus"><svg aria-hidden="true"><use href="#i-square-plus"/></svg><span>받기</span></button>
+  <a href="#/albums" data-to="album"><svg aria-hidden="true"><use href="#i-bookmark"/></svg><span>앨범</span></a>
+  <a href="#/subs" data-to="subs"><svg aria-hidden="true"><use href="#i-bell"/></svg><span>구독</span></a>
+</nav>
+
+<section id="side" aria-label="받기">
+  <div id="pond">
+    <i id="sun"></i>
+    <svg id="afloat" viewBox="0 0 500 170" aria-hidden="true"><g transform="translate(52 52)"><clipPath id="a1"><rect width="98" height="118" rx="12"/></clipPath><g clip-path="url(#a1)"><path fill="#ffd3ae" d="M0 0h98v118H0z"/><circle cx="69" cy="30" r="11" fill="#fff"/><path fill="#d8683a" d="M-8 87L29 42 54 76 69 59 104 99V118H0z"/></g></g><g transform="translate(182 4)"><clipPath id="a2"><rect width="124" height="152" rx="12"/></clipPath><g clip-path="url(#a2)"><path fill="#b7ecf8" d="M0 0h124v152H0z"/><circle cx="87" cy="38" r="14" fill="#ff7a45"/><path fill="#0b4a5e" d="M-10 112L37 55 68 97 87 76 131 128V152H0z"/></g></g><g transform="translate(340 74)"><clipPath id="a3"><rect width="112" height="96" rx="12"/></clipPath><g clip-path="url(#a3)"><path fill="#ffe39a" d="M0 0h112v96H0z"/><circle cx="78" cy="24" r="12" fill="#fff"/><path fill="#c08a12" d="M-9 71L34 35 62 61 78 48 119 81V96H0z"/></g></g></svg>
+    <div id="catch"></div>
+    <button type="button" id="float" aria-label="찌 당겨 보기"><svg aria-hidden="true"><use href="#i-float"/></svg></button>
+  </div>
+  <div id="pool">
+    <form id="bar" aria-labelledby="ask">
+      <h2 id="ask">주소만 붙여넣으세요</h2>
+      <p id="how">글 주소를 넣으면 사진과 영상을 저장해요.<br>계정 주소를 넣으면 구독해서 새 글도 챙겨요.</p>
+      <div>
+      <input id="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required
+             placeholder="글이나 계정 주소" aria-label="Instagram 글이나 계정 주소">
+      <button>받기</button>
+      </div>
+    </form>
+    <p id="say" role="status"></p>
+    <div id="jobs"></div>
+  </div>
+  <div id="mini"></div>
+</section>
+
+<main tabindex="-1"></main>
+
+<footer>공개된 글만 받아요. 혼자 볼 때만 쓰고, 다시 올리려면 올린 사람에게 허락받으세요. Instagram이나 Meta가 만든 것이 아니에요. <a href="#/about">건짐 소개</a></footer>
+
+<section id="tray" aria-label="고른 글" hidden></section>
+
+<dialog id="view" aria-labelledby="who"></dialog>
+<dialog id="box" aria-labelledby="about"></dialog>
+
+<dialog id="spirit" aria-labelledby="word">
+  <svg viewBox="0 0 360 236" aria-hidden="true">
+    <path class="mist" d="M0 0h360v236H0z"/>
+    <g class="old">
+      <circle cx="150" cy="36" r="13" fill="#fff"/><path d="M128 41l44-9" stroke="#0b5b78" stroke-width="4"/>
+      <path fill="#fff" d="M106 96c-4-34 16-54 44-54s48 20 44 54l-6 30h-76zM46 260c4-60 22-102 62-114h84c40 12 58 54 62 114z"/>
+      <path fill="#ffd8bc" d="M116 88c0-22 14-34 34-34s34 12 34 34-12 40-34 40-34-18-34-40z"/>
+      <path d="M121 80c6-7 14-8 21-3M179 80c-6-7-14-8-21-3" stroke="#fff" stroke-width="8"/>
+      <path d="M126 91c4-4 9-4 13 0M161 91c4-4 9-4 13 0" stroke="#10222a" stroke-width="3.4"/>
+      <circle cx="122" cy="102" r="6" fill="#ffb693"/><circle cx="178" cy="102" r="6" fill="#ffb693"/>
+      <path fill="#fff" stroke="#dcebf0" d="M112 98c4 14 14 10 26 8 6-1 9-5 12-5s6 4 12 5c12 2 22 6 26-8 8 34-6 78-38 112-32-34-46-78-38-112z"/>
+      <path d="M143 116c4 4 10 4 14 0" stroke="#c9574a" stroke-width="3.4"/>
+      <path d="M136 134c0 18 4 34 10 48M164 134c0 18-4 34-10 48" stroke="#dcebf0" stroke-width="2.4"/>
+      <g class="plain" transform="translate(212 48) rotate(-20 42 98)"><rect width="84" height="98" rx="11" fill="#7bdcf1" stroke="#0b7391" stroke-width="4"/><circle cx="59" cy="29" r="9" fill="#ff7a45"/><path fill="#0b4a5e" d="M2 74l26-30 21 24 12-13 21 23v9a11 11 0 0 1-9 9H12a11 11 0 0 1-10-11z"/></g><g class="silver" transform="translate(232 34)"><rect width="84" height="98" rx="11" fill="#eef3f6" stroke="#a9b8c0" stroke-width="4"/><circle cx="59" cy="29" r="9" fill="#fff"/><path fill="#93a5ae" d="M2 74l26-30 21 24 12-13 21 23v9a11 11 0 0 1-9 9H12a11 11 0 0 1-10-11z"/></g><g class="gold" transform="translate(232 34)"><rect width="84" height="98" rx="11" fill="#ffd766" stroke="#e6ad1f" stroke-width="4"/><circle cx="59" cy="29" r="9" fill="#fff6d6"/><path fill="#c98a00" d="M2 74l26-30 21 24 12-13 21 23v9a11 11 0 0 1-9 9H12a11 11 0 0 1-10-11z"/></g>
+      <path fill="#fff" stroke="#dcebf0" d="M190 160c18-4 34-14 46-30l26 22c-14 22-36 40-66 50z"/>
+      <path fill="#ffd8bc" d="M236 128c4-8 14-10 22-6 8 5 10 14 6 22-4 7-12 10-19 7-8-4-13-14-9-23z"/>
+    </g>
+    <path fill="#96e2f3" d="M-20 206c30 0 30-12 60-12s30 12 60 12 30-12 60-12 30 12 60 12 30-12 60-12 30 12 60 12 30-12 60-12v60H-20z"/>
+    <path fill="#5fd0ea" d="M-40 224c30 0 30-10 60-10s30 10 60 10 30-10 60-10 30 10 60 10 30-10 60-10 30 10 60 10 30-10 60-10v40H-40z"/>
+  </svg>
+  <h2 id="word" aria-live="polite"></h2>
+  <div class="buttons" id="answer"></div>
+</dialog>
+</body>
+</html>

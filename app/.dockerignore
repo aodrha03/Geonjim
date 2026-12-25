@@ -1,0 +1,7 @@
+target/
+downloads/
+data/
+login/
+docs/
+.env
+**/.DS_Store

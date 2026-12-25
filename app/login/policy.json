@@ -1,0 +1,9 @@
+{
+  "URLBlocklist": ["*"],
+  "URLAllowlist": ["instagram.com", "facebook.com", "meta.com", "fbsbx.com", "google.com/recaptcha", "recaptcha.net", "hcaptcha.com", "arkoselabs.com"],
+  "DeveloperToolsAvailability": 2,
+  "DownloadRestrictions": 3,
+  "PasswordManagerEnabled": false,
+  "TranslateEnabled": false,
+  "DefaultNotificationsSetting": 2
+}

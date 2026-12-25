@@ -1,0 +1,40 @@
+# 건짐 v0.1.0: docker compose up -d --build → http://localhost:8087
+# 같은 와이파이의 휴대폰에서는 http://<이 컴퓨터의 IP>:8087
+# 비밀번호가 없어요. 집 안에서만 쓰고, 인터넷에 열어 두지 마세요.
+# name: 다른 compose 프로젝트와 컨테이너 이름이 겹치지 않게 꼭 둬요
+name: geonjim
+services:
+  web:
+    build: ./app
+    image: geonjim:0.1.0
+    ports:
+      - "${PORT:-8087}:8000"
+    user: "${PUID:-0}:${PGID:-0}"
+    volumes:
+      - ${DOWNLOAD_DIR:-./downloads}:/downloads
+      - ./data:/data # 로그인 값만 들어가요. 비밀번호와 같으니 남에게 주지 마세요
+    restart: unless-stopped
+    init: true
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 200
+    mem_limit: 768m # 릴스 1080p 를 합칠 때 430MB 쯤 씀
+
+  # 로그인 창에 나오는 크롬. 창을 연 동안에만 켜지고, 닫으면 기록이 모두 사라져요
+  # ports 를 적지 마세요. 건짐만 이 상자를 부를 수 있어야 해요
+  login:
+    build: ./app/login
+    image: geonjim-login:0.1.0
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs: /tmp:size=512m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 400
+    mem_limit: 1g
