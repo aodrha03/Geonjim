@@ -34,6 +34,8 @@ const EVERY: i64 = 24 * 3600; // 저절로 확인하는 간격 (초). 화면에 
 const PAUSE: i64 = 30 * 60; // 인스타가 막으면 모두 멈추고 기다리는 시간 (초)
 const SUBS: &str = ".subscriptions.json"; // 저장 폴더 맨 위에 숨겨 둠
 const ALBUMS: &str = ".albums.json";
+const LOGS: &str = ".log.json";
+const KEEP: usize = 1000; // 기록은 이만큼만 남김
 const FACE: &str = ".avatar.jpg"; // 계정 폴더마다 하나
 const LOGIN: &str = "/data/session"; // 로그인 값은 비밀번호와 같으니, 화면에서 열리는 /downloads 에 두지 않음
 const STUCK: &str = "지난 글 12개를 잇달아 받지 못해서 멈췄어요. 까닭을 먼저 풀고 다시 눌러 주세요.";
@@ -85,7 +87,31 @@ enum Past {
 #[derive(Default, Serialize, Deserialize)]
 struct Follow {
     auto: bool, // 저절로 확인할지. Instagram 약관이 허락 없는 자동 수집을 금지해서, 사용자가 직접 켤 때만 함
+    #[serde(default)]
+    gated: bool, // 로그인해야 보이는 글도 받을지. 글마다 로그인을 쓰면 계정이 제한될 수 있어서, 사용자가 직접 켤 때만 함
     subs: Vec<Sub>,
+}
+
+/// 기록 한 줄
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct Line {
+    at: i64,
+    kind: Kind,
+    who: String,  // 계정. 모르면 빔
+    link: String, // Job 의 link 와 같음
+    text: String, // 못 받은 까닭
+    n: usize,     // 받은 글 · 찾은 글 수
+}
+
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Kind {
+    Got,   // 글을 받음. 같은 계정이 이어지면 한 줄로 모음
+    Fail,  // 못 받음
+    Check, // 새 글 확인
+    Rest,  // 막혀서 쉼
+    Enter, // 로그인
+    Leave, // 로그아웃
 }
 
 /// 마음에 든 글을 이름 붙여 모아 둔 것. 파일은 그대로 두고 글 번호만 적음 (한 글을 여러 앨범에 담을 수 있게)
@@ -102,6 +128,8 @@ struct Inner {
     posts: Vec<Post>, // 받은 순서대로
     follow: Follow,
     albums: Vec<Album>, // 새로 만든 것부터
+    logs: Vec<Line>,    // 오래된 것부터
+    logged: u64,        // 기록이 바뀔 때마다 오름
     rev: u64,         // posts · 앨범 · 계정 사진이 바뀔 때마다 오름 (화면은 이게 바뀌었을 때만 목록을 다시 받아 감)
     paused: i64,      // 이때까지 모두 쉼 (인스타가 막았을 때)
     last_id: u64,
@@ -126,6 +154,23 @@ struct App {
 }
 
 impl Inner {
+    /// 기록을 남김
+    fn log(&mut self, kind: Kind, who: &str, link: &str, text: &str, n: usize) {
+        self.logged += 1;
+        let line = Line { at: now(), kind, who: who.into(), link: link.into(), text: text.into(), n };
+        match self.logs.last_mut() {
+            Some(last) if kind == Kind::Got && last.kind == kind && last.who == who => *last = Line { n: last.n + n, ..line },
+            _ => {
+                self.logs.retain(|l| kind != Kind::Fail || l.kind != kind || l.link != link); // 같은 글을 또 못 받으면 새 줄만
+                self.logs.push(line);
+            }
+        }
+        if self.logs.len() > KEEP {
+            // 못 받은 글은 다시 받을 수 있게 되도록 남기고, 다른 것부터 지움
+            let old = self.logs.iter().position(|l| l.kind != Kind::Fail).unwrap_or(0);
+            self.logs.remove(old);
+        }
+    }
     /// 줄에 세움. 이미 서 있으면 false, 실패했던 것이면 새로 세움
     fn push(&mut self, link: String, album: &str) -> bool {
         let old = self.jobs.iter().position(|j| j.link == link);
@@ -182,7 +227,11 @@ impl Inner {
         if !self.jobs.iter().any(|j| j.id == id) {
             return false;
         }
+        let before = self.jobs.len();
         self.push_new(user, f.codes);
+        if f.then.is_none() { // 지난 글을 한 쪽씩 넘기는 것까지 적으면 너무 많음
+            self.log(Kind::Check, user, user, "", self.jobs.len() - before);
+        }
         if !self.follow.subs.iter().any(|s| s.user == user) {
             self.follow.subs.push(Sub { user: user.into(), checked: now(), ..Default::default() });
             self.rev += 1;
@@ -221,6 +270,7 @@ impl Inner {
             (Ok(post), _) => {
                 self.jobs.retain(|j| j.id != id);
                 if let Some(post) = post {
+                    self.log(Kind::Got, &post.album, &format!("p/{}", post.code), "", 1);
                     self.posts.retain(|p| p.code != post.code);
                     self.posts.push(post);
                     self.rev += 1;
@@ -229,11 +279,16 @@ impl Inner {
             // 막히면 하던 일을 도로 줄에 세우고 모두 쉼. 길을 돌아가거나 계속 두드리지 않음
             (Err(e), job) if e == insta::BLOCKED => {
                 self.paused = now() + PAUSE;
+                self.log(Kind::Rest, "", "", insta::BLOCKED, 0);
                 if let Some(i) = job {
                     self.jobs[i] = Job { stage: Stage::Wait, post: None, ..self.jobs[i].clone() };
                 }
             }
-            (Err(error), Some(i)) => self.jobs[i] = Job { stage: Stage::Fail, error, post: None, ..self.jobs[i].clone() },
+            (Err(error), Some(i)) => {
+                let Job { link, album, .. } = self.jobs[i].clone();
+                self.log(Kind::Fail, if link.contains('/') { &album } else { &link }, &link, &error, 0);
+                self.jobs[i] = Job { stage: Stage::Fail, error, post: None, ..self.jobs[i].clone() };
+            }
             (Err(_), None) => {}
         }
     }
@@ -246,6 +301,11 @@ impl App {
     /// 이미 다 받아 둔 글. 폴더에서 한 장이라도 지웠으면 아닌 것으로 봄 (다시 받을 수 있게)
     fn saved(&self, code: &str) -> Option<Post> {
         self.lock().posts.iter().find(|p| p.code == code && p.items.iter().all(|i| self.dir.join(&i.file).exists())).cloned()
+    }
+    /// 로그인해야 보이는 글도 받기로 했고, 로그인해 두었는지
+    fn members_too(&self) -> bool {
+        let g = self.lock();
+        g.follow.gated && !g.session.is_empty()
     }
     /// 지난 글 목록을 넘길 때 보낼 값. 오래되면 통하지 않아서 한 시간마다 새로 받음
     async fn key(&self) -> Result<insta::Key, String> {
@@ -260,8 +320,17 @@ impl App {
         self.lock().key = Some((now(), key.clone()));
         Ok(key)
     }
+    /// 기록을 파일로. 못 써도 받기는 계속함
+    // shortcut: 바뀔 때마다 통째로 씀 (1,000줄에 0.2MB 쯤), 더 길게 남기게 되면 한 줄씩 덧붙이기
+    fn save_log(&self, g: &Inner) {
+        if let Err(e) = write_json(&self.dir.join(LOGS), &g.logs) {
+            eprintln!("기록: {e}");
+        }
+    }
     fn forget_login(&self) -> Result<(), String> {
         let mut g = self.lock();
+        g.log(Kind::Leave, "", "", "", 0);
+        self.save_log(&g);
         (g.session, g.key) = (String::new(), None);
         match fs::remove_file(LOGIN) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => Err(format!("로그인 값을 지우지 못했어요. data 폴더의 session 파일을 직접 지워 주세요. ({e})")),
@@ -276,7 +345,7 @@ async fn main() {
     let posts = load(&dir);
     let (follow, albums): (Follow, Vec<Album>) = (read_json(&dir.join(SUBS)), read_json(&dir.join(ALBUMS)));
     println!("받아 둔 글 {}개, 구독 {}개를 불러옴 (저절로 받기 {})", posts.len(), follow.subs.len(), if follow.auto { "켜짐" } else { "꺼짐" });
-    let mut inner = Inner { posts, follow, albums, session: fs::read_to_string(LOGIN).unwrap_or_default(), ..Default::default() };
+    let mut inner = Inner { posts, follow, albums, logs: read_json(&dir.join(LOGS)), logged: now() as u64, /* 다시 켜면 화면이 새로 받아 가게 */ session: fs::read_to_string(LOGIN).unwrap_or_default(), ..Default::default() };
     inner.resume();
     let app = Arc::new(App { http: insta::client(), wake: Notify::new(), inner: Mutex::new(inner), dir });
     tokio::spawn(worker(app.clone()));
@@ -298,6 +367,8 @@ async fn main() {
         .route("/api/jobs/{id}", delete(dismiss))
         .route("/api/subs/{user}", delete(unsubscribe))
         .route("/api/auto", put(set_auto))
+        .route("/api/gated", put(set_gated))
+        .route("/api/log", get(log_list).delete(log_clear))
         .route("/api/login", put(login).delete(logout))
         .route("/api/login/window", post(window_open))
         .route("/api/login/window/{key}", get(window_view).put(window_done).delete(window_close))
@@ -315,7 +386,7 @@ fn page(kind: &'static str, body: impl IntoResponse) -> impl IntoResponse {
 
 async fn state(State(app): State<Arc<App>>) -> Json<Value> {
     let g = app.lock();
-    Json(json!({ "rev": g.rev, "jobs": g.jobs, "subs": g.follow.subs, "auto": g.follow.auto, "paused": g.paused, "login": !g.session.is_empty() }))
+    Json(json!({ "rev": g.rev, "jobs": g.jobs, "subs": g.follow.subs, "auto": g.follow.auto, "gated": g.follow.gated, "paused": g.paused, "login": !g.session.is_empty(), "logged": g.logged, "version": env!("CARGO_PKG_VERSION") }))
 }
 
 /// 받은 글과 사진이 있는 계정. 폴더에서 지운 사진은 빼고 보여 줌.
@@ -466,6 +537,25 @@ async fn set_auto(State(app): State<Arc<App>>, Json(on): Json<bool>) -> Result<S
     note(&app, SUBS, &g.follow)
 }
 
+/// 로그인해야 보이는 글도 받기 켜고 끄기
+async fn set_gated(State(app): State<Arc<App>>, Json(on): Json<bool>) -> Result<StatusCode, (StatusCode, String)> {
+    let mut g = app.lock();
+    g.follow.gated = on;
+    note(&app, SUBS, &g.follow)
+}
+
+/// 기록. 새것부터
+async fn log_list(State(app): State<Arc<App>>) -> Json<Vec<Line>> {
+    Json(app.lock().logs.iter().rev().cloned().collect())
+}
+
+async fn log_clear(State(app): State<Arc<App>>) -> Result<StatusCode, (StatusCode, String)> {
+    let mut g = app.lock();
+    g.logs.clear();
+    g.logged += 1;
+    note(&app, LOGS, &g.logs)
+}
+
 /// 브라우저에서 복사한 로그인 값(sessionid)을 받아 둠
 async fn login(State(app): State<Arc<App>>, Json(pasted): Json<Pasted>) -> Result<StatusCode, (StatusCode, String)> {
     keep(&app, &pasted.text).await
@@ -535,7 +625,7 @@ async fn window_close(State(app): State<Arc<App>>, UrlPath(key): UrlPath<String>
     chrome("close").await.map(|_| StatusCode::NO_CONTENT)
 }
 
-/// 로그인 값이 통하는지 보고 받아 둠. 구독한 계정의 지난 글 목록을 넘겨 볼 때만 씀
+/// 로그인 값이 통하는지 보고 받아 둠. 구독한 계정의 지난 글 목록과, 설정에서 켰으면 로그인해야 보이는 글에 씀
 async fn keep(app: &App, text: &str) -> Result<StatusCode, (StatusCode, String)> {
     let session = insta::session(text).ok_or((StatusCode::BAD_REQUEST, "sessionid 값이 아니에요. 이름이 ‘sessionid’인 줄의 값을 복사해 주세요.".to_string()))?;
     let wrong = "Instagram이 이 로그인을 받아 주지 않아요. instagram.com 에서 확인할 것이 남아 있는지 보고 다시 해 주세요.";
@@ -545,6 +635,8 @@ async fn keep(app: &App, text: &str) -> Result<StatusCode, (StatusCode, String)>
     kept.map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("로그인 값을 저장하지 못했어요. docker-compose.yml 의 data 폴더를 확인해 주세요. ({e})")))?;
     let mut g = app.lock();
     (g.session, g.key) = (session, Some((now(), key)));
+    g.log(Kind::Enter, "", "", "", 0);
+    app.save_log(&g);
     g.resume();
     app.wake.notify_one();
     Ok(StatusCode::NO_CONTENT)
@@ -629,7 +721,11 @@ async fn worker(app: Arc<App>) {
                 eprintln!("{e}");
             }
         }
-        app.lock().finish(id, result);
+        {
+            let mut g = app.lock();
+            g.finish(id, result);
+            app.save_log(&g);
+        }
         tokio::time::sleep(REST).await;
     }
 }
@@ -651,7 +747,13 @@ async fn save_face(app: &App, album: &str, src: &str) {
 }
 
 async fn save(app: &App, id: u64, link: &str, album: &str) -> Result<Post, String> {
-    let mut post = insta::read(&app.http, link).await?;
+    let mut post = match insta::read(&app.http, link).await {
+        Err(e) if e == insta::LOGIN && app.members_too() => {
+            tokio::time::sleep(REST).await;
+            insta::read_in(&app.http, link, &app.key().await?).await?
+        }
+        got => got?,
+    };
     if let Some(have) = app.saved(&post.code) {
         return Ok(have); // 공유 링크는 열어 봐야 어느 글인지 알 수 있어서 여기서 한 번 더 봄
     }
@@ -1066,6 +1168,25 @@ mod tests {
         g.finish(2, Ok(None));
         assert_eq!(g.jobs.len(), 1);
         g.finish(99, Err("그 사이에 뺀 일".into()));
+    }
+
+    #[test]
+    fn keeps_a_short_log() {
+        let mut g = Inner::default();
+        g.push("p/bad".into(), "nasa");
+        g.finish(1, Err("까닭".into()));
+        for code in ["a", "b", "c"] {
+            g.finish(0, Ok(Some(post(code))));
+        }
+        let see = |g: &Inner| g.logs.iter().map(|l| (l.kind, l.who.clone(), l.link.clone(), l.n)).collect::<Vec<_>>();
+        assert_eq!(see(&g), [(Kind::Fail, "nasa".into(), "p/bad".into(), 0), (Kind::Got, "nasa".into(), "p/c".into(), 3)]); // 이어 받은 글은 한 줄
+        g.push("p/bad".into(), "");
+        g.finish(2, Err("다른 까닭".into()));
+        assert_eq!((g.logs.len(), g.logs[1].text.as_str(), g.logs[1].who.as_str()), (2, "다른 까닭", "nasa")); // 또 못 받으면 새 줄만
+        for _ in 0..KEEP + 5 {
+            g.log(Kind::Check, "nasa", "nasa", "", 0);
+        }
+        assert!(g.logs.len() == KEEP && g.logs[0].kind == Kind::Fail); // 못 받은 글은 남음
     }
 
     #[tokio::test]

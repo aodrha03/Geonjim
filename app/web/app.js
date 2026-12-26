@@ -1,10 +1,10 @@
-// 화면: 서버에 상태를 물어보고, 주소(#/ · #/all · #/albums · #/album/이름 · #/subs · #/@계정 · #/about)에 맞는 화면을 그림
+// 화면: 서버에 상태를 물어보고, 주소(#/ · #/all · #/albums · #/album/이름 · #/subs · #/log · #/settings · #/@계정 · #/about)에 맞는 화면을 그림
 import { $, el, icon } from './dom.js'
 import { sky, rise, odd, sink } from './sea.js'
 
 const main = document.querySelector('main'), view = $('view'), box = $('box'), tray = $('tray'), url = $('url')
 const wide = matchMedia('(min-width: 1200px)')
-let posts = [], albums = [], faces = new Set(), jobs = [], subs = [], auto = false, login = false, paused = 0, rev = -1, seen = '', turn = 0, timer, fetched = 0
+let posts = [], albums = [], faces = new Set(), jobs = [], subs = [], auto = false, login = false, gated = false, paused = 0, logs = [], logged = -1, version = '', rev = -1, seen = '', turn = 0, timer, fetched = 0
 
 async function poll() {
   clearTimeout(timer)
@@ -15,9 +15,14 @@ async function poll() {
     const got = s.rev !== rev && Date.now() - fetched > posts.length * 10 && await (await fetch('/api/posts')).json()
     if (me !== turn) return
     if (got) { landed(got.posts); posts = got.posts; albums = got.albums; faces = new Set(got.faces); rev = s.rev; fetched = Date.now() }
-    ;({ jobs, subs, auto, login, paused } = s)
+    ;({ jobs, subs, auto, login, gated, paused, version } = s)
+    if (location.hash === '#/log' && s.logged !== logged) {
+      const list = await (await fetch('/api/log')).json()
+      if (me !== turn) return
+      ;[logs, logged] = [list, s.logged]
+    }
     if ($('say').dataset.off) say('')
-    const now = JSON.stringify([rev, jobs, subs, auto, login, paused, Math.floor(Date.now() / 60000)]) // 'n분 전'이 맞게 1분마다도 다시 그림
+    const now = JSON.stringify([rev, jobs, subs, auto, login, gated, paused, logged, Math.floor(Date.now() / 60000)]) // 'n분 전'이 맞게 1분마다도 다시 그림
     if (now !== seen) { seen = now; draw() }
   } catch {
     if (me !== turn) return
@@ -117,13 +122,13 @@ const lit = (box, at, n) => n > 5 ? box.textContent = `${at + 1}/${n}` : [...box
 // ── 화면 고르기 ───────────────────────────────────────────
 function draw() {
   const hash = location.hash.slice(2), who = hash.startsWith('@') ? hash.slice(1) : '', name = hash.startsWith('album/') ? decodeURIComponent(hash.slice(6)) : ''
-  let page = who ? 'account' : name ? 'album' : ['all', 'albums', 'subs', 'about'].includes(hash) ? hash : 'home'
+  let page = who ? 'account' : name ? 'album' : ['all', 'albums', 'subs', 'log', 'settings', 'about'].includes(hash) ? hash : 'home'
   for (const a of document.querySelectorAll('nav a')) a.ariaCurrent = page.startsWith(a.dataset.to) ? 'page' : null
-  document.title = [who || name || { all: '모아보기', albums: '앨범', subs: '구독', about: '소개' }[page], '건짐'].filter(Boolean).join(' - ')
+  document.title = [who || name || { all: '모아보기', albums: '앨범', subs: '구독', log: '기록', settings: '설정', about: '소개' }[page], '건짐'].filter(Boolean).join(' - ')
   if (page === 'home' && !posts.length && !subs.length) page = 'empty'
   $('ask').textContent = page === 'empty' ? '마음에 든 사진을 건져 두세요' : '주소만 붙여넣으세요'
   document.body.dataset.page = page
-  sync(main, { home, empty: () => [], all: () => posts.length ? [wallHead.sum(`글 ${posts.length.toLocaleString()}`), finder, wall, tail] : [wallHead.sum(''), wall], albums: albumsPage, album: () => album(name), subs: subsPage, account: () => account(who), about: aboutPage }[page]())
+  sync(main, { home, empty: () => [], all: () => posts.length ? [wallHead.sum(`글 ${posts.length.toLocaleString()}`), finder, wall, tail] : [wallHead.sum(''), wall], albums: albumsPage, album: () => album(name), subs: subsPage, log: logPage, settings: settingsPage, account: () => account(who), about: aboutPage }[page]())
   if (page === 'all') fill()
   here = { all: found, album: () => inAlbum(name), account: () => byAccount(who) }[page]
   if (!here) picked = null
@@ -159,6 +164,7 @@ addEventListener('hashchange', () => {
   picked = null
   if (view.open && !history.state) view.close()
   draw()
+  if (at === '#/log') poll() // 기록은 이 화면을 볼 때만 받아 옴
   scrollTo(0, y)
 })
 
@@ -327,7 +333,7 @@ function account(name) {
     top.update = n => {
       const sub = isSub(name), busy = !!doing(name)
       about.textContent = [`받은 글 ${amount(n, sub?.total)}`, doing(name) ?? (sub && `${ago(sub.checked)} 확인`)].filter(Boolean).join(' · ')
-      if (sub?.total > n && sub.past !== 'all' && !login) about.append(' · ', el('a', { href: '#/subs', textContent: '나머지도 받기' }))
+      if (sub?.total > n && sub.past !== 'all' && !login) about.append(' · ', el('a', { href: '#/settings', textContent: '나머지도 받기' }))
       follow.className = sub ? 'soft' : 'go'
       follow.replaceChildren(...(sub ? [icon('check'), '구독 중'] : ['구독']))
       follow.title = sub ? '누르면 구독을 끊어요. 받은 사진은 그대로 있어요.' : ''
@@ -403,6 +409,8 @@ const miniHead = el('div', { className: 'title' }, el('h2', { textContent: '구�
 const subsHead = band('구독', icon('bottle'), Object.assign(allButton(), { className: 'soft' }))
 const toggle = el('input', { type: 'checkbox', role: 'switch', onchange: () => send('PUT', '/api/auto', toggle.checked).then(poll) })
 const autoRow = el('label', { className: 'auto' }, el('span', {}, el('b', { textContent: '새 글 저절로 받기' }), el('small', { textContent: '켜면 하루에 한 번 확인해서 받아 둬요. Instagram 약관은 허락 없는 자동 수집을 금지하고 있으니 알고 켜세요.' })), toggle)
+const gatedToggle = el('input', { type: 'checkbox', role: 'switch', onchange: () => send('PUT', '/api/gated', gatedToggle.checked).then(poll) })
+const gatedRow = el('label', { className: 'auto' }, el('span', {}, el('b', { textContent: '로그인해야 보이는 글도 받기' }), el('small', { textContent: '나이 제한처럼 로그인한 사람에게만 보이는 글을 내 로그인으로 열어요. 로그인을 더 많이 쓰니 계정이 제한될 수 있어요. 비공개 계정은 받지 않아요.' })), gatedToggle)
 const loginText = el('small'), loginButton = el('button', { type: 'button' })
 const loginRow = el('div', { className: 'auto' }, el('span', {}, el('b', { textContent: '지난 글까지 모두 받기' }), loginText), loginButton)
 // 서버에 있는 크롬으로 로그인. 이 창을 연 사람만 볼 수 있고, 닫으면 크롬도 꺼짐
@@ -466,11 +474,54 @@ function pasteIn() {
 function subsPage() {
   subsHead.sum(subs.length ? `계정 ${subs.length}` : '')
   if (!subs.length) return [subsHead, nothing('아직 구독한 계정이 없어요. 주소 칸에 계정 이름이나 주소를 넣으면 최근 글부터 받아요.')]
-  toggle.checked = auto
+  sync(subsList, subRows('page ', true))
+  return [subsHead, subsList]
+}
+
+// ── 설정 ─────────────────────────────────────────────────
+const settingsHead = band('설정', icon('float')), versionText = el('small')
+const aboutRow = el('a', { className: 'auto', href: '#/about' }, el('span', {}, el('b', { textContent: '건짐 소개' }), versionText), icon('chevron-right'))
+const logRow = el('a', { className: 'auto', href: '#/log' }, el('span', {}, el('b', { textContent: '기록' }), el('small', { textContent: '받은 글과 받지 못한 까닭을 봐요.' })), icon('chevron-right'))
+function settingsPage() {
+  Object.assign(toggle, { checked: auto })
+  Object.assign(gatedToggle, { checked: gated && login, disabled: !login })
+  versionText.textContent = version
   loginText.textContent = login ? '로그인했어요. 구독한 계정은 처음 글까지 받아요.' : '로그인하지 않으면 Instagram이 최근 글 36개까지만 보여 줘요.'
   Object.assign(loginButton, login ? { className: 'soft', textContent: '로그아웃', onclick: () => send('DELETE', '/api/login').then(poll) } : { className: 'go', textContent: '로그인', onclick: signIn })
-  sync(subsList, subRows('page ', true))
-  return [subsHead, subsList, loginRow, autoRow]
+  return [settingsHead, loginRow, gatedRow, autoRow, logRow, aboutRow]
+}
+
+// ── 기록 ─────────────────────────────────────────────────
+let onlyFails = false
+const lines = el('div', { className: 'log' }), failsOnly = tool('circle-check', '못 받은 것만', () => { onlyFails = !onlyFails; failsOnly.ariaPressed = onlyFails; draw() })
+const allAgain = tool('refresh-cw', '모두 다시', () => { const list = missed(); get(list.map(l => `https://www.instagram.com/${l.link}/`).join(' ')) })
+const logTools = el('div', { className: 'tools' }, failsOnly, allAgain, tool('trash-2', '비우기', () => sure('기록을 비울까요?', '받아 둔 사진과 영상은 그대로 있어요. 받지 못한 글의 목록도 함께 사라져요.', '비우기', [], async () => {
+  if (!await send('DELETE', '/api/log')) return
+  box.close()
+  poll()
+})))
+const logHead = band('기록', icon('shell'))
+const lineText = { got: l => `글 ${l.n.toLocaleString()}개를 받았어요.`, fail: l => l.text, check: l => l.n ? `새로 받을 글 ${l.n}개를 찾았어요.` : '새 글이 없어요.', rest: l => `${l.text} 30분 쉬었다가 이어서 받아요.`, enter: () => '로그인했어요.', leave: () => '로그인을 풀었어요.' }
+const missing = l => l.kind === 'fail' && l.link.includes('/') && !posts.some(p => 'p/' + p.code === l.link) && !jobs.some(j => j.link === l.link && j.stage !== 'fail') // 아직 못 받은 글
+const missed = () => logs.filter(missing)
+function logPage() {
+  const left = new Set(missed()), list = onlyFails ? logs.filter(l => left.has(l)) : logs, out = []
+  let last = ''
+  for (const l of list) {
+    const today = savedDay(l.at)
+    if (today !== last) out.push(keep('log day ' + (last = today), '', () => el('h2', { textContent: today })))
+    out.push(keep(`log ${l.at} ${l.kind} ${l.link}`, JSON.stringify([l, left.has(l)]), () => {
+      const open = l.link.includes('/') && l.kind === 'fail'
+      return el('div', { className: l.kind === 'fail' ? 'line bad' : 'line' },
+        el('time', { dateTime: new Date(l.at * 1000).toISOString(), textContent: new Date(l.at * 1000).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }) }),
+        el('p', {}, ...(l.who ? [el('a', { href: `#/@${l.who}` }, el('b', { textContent: l.who }))] : []), el('span', { textContent: lineText[l.kind](l) }),
+          ...(open ? [el('a', { className: 'post', href: `https://www.instagram.com/${l.link}/`, target: '_blank', rel: 'noreferrer', title: 'Instagram에서 보기' }, l.link.split('/').pop(), icon('external-link'))] : [])),
+        ...(left.has(l) ? [iconButton('refresh-cw', '다시 받기', () => get(`https://www.instagram.com/${l.link}/`))] : []))
+    }))
+  }
+  allAgain.hidden = !left.size
+  sync(lines, out)
+  return [logHead.sum(left.size ? `못 받은 글 ${left.size}` : ''), ...(logs.length ? [logTools] : []), list.length ? lines : nothing(onlyFails ? '못 받은 글이 없어요.' : '아직 기록이 없어요.')]
 }
 
 // ── 모아보기: 오늘 · 어제 · 달마다, 줄마다 꽉 차게 ──────────────
@@ -565,9 +616,10 @@ function side() {
   if (live.length > 1) out[0].firstChild.append(el('button', { type: 'button', textContent: '그만', onclick: () => past.length ? sure('지난 글을 그만 받을까요?', '받은 글은 그대로 있고, 새 글은 앞으로도 확인할 수 있어요. 나중에 나머지를 받으려면 구독을 끊었다가 다시 구독하세요.', '그만 받기', [], stop, '계속 받기') : stop() }))
   for (const [error, list] of Object.entries(Object.groupBy(jobs.filter(j => j.stage === 'fail'), j => j.error))) {
     out.push(el('div', { className: 'job bad' }, el('b', { textContent: error }),
-      el('p', {}, el('span', { textContent: list.length > 1 ? `글 ${list.length}개` : `instagram.com/${list[0].link}` }),
+      el('p', {}, el('span', { textContent: `글 ${list.length}개` }),
         el('button', { type: 'button', textContent: '다시', onclick: () => list.forEach(j => get(`instagram.com/${j.link}`)) }),
-        el('button', { type: 'button', textContent: '닫기', onclick: () => drop(list) }))))
+        el('button', { type: 'button', textContent: '닫기', onclick: () => drop(list) })),
+      el('ul', {}, ...list.map(j => el('li', {}, el('a', { href: `https://www.instagram.com/${j.link}/`, target: '_blank', rel: 'noreferrer', title: 'Instagram에서 보기' }, el('b', { textContent: j.album || '글' }), el('span', { textContent: j.link.split('/').pop() }), icon('external-link')))))))
   }
   $('jobs').replaceChildren(...out)
   sync(miniList, subRows('mini '))

@@ -1,10 +1,9 @@
 # 저작권 및 라이선스 고지
 
 건짐 — 내 서버에 건져 두는 Instagram 공개 글
-Copyright (c) 2026 이명균 (Lee Myunggyun) · hatility (하틸리티) · [MIT License](LICENSE)
+Copyright (c) 2026 이명균 (Lee Myunggyun) · [MIT License](LICENSE)
 
 - 만든 사람: 이명균 — https://github.com/aodrha03
-- 만든 곳: hatility (하틸리티) — https://github.com/hatility
 
 ## 함께 쓴 것
 

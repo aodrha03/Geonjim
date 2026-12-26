@@ -1,0 +1,6 @@
+target/
+downloads/
+data/
+.env
+.DS_Store
+.update-backup/

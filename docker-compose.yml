@@ -1,4 +1,4 @@
-# 건짐 v0.1.0: docker compose up -d --build → http://localhost:8087
+# 건짐 v0.2.0: docker compose up -d --build → http://localhost:8087
 # 같은 와이파이의 휴대폰에서는 http://<이 컴퓨터의 IP>:8087
 # 비밀번호가 없어요. 집 안에서만 쓰고, 인터넷에 열어 두지 마세요.
 # name: 다른 compose 프로젝트와 컨테이너 이름이 겹치지 않게 꼭 둬요
@@ -6,7 +6,7 @@ name: geonjim
 services:
   web:
     build: ./app
-    image: geonjim:0.1.0
+    image: geonjim:0.2.0
     ports:
       - "${PORT:-8087}:8000"
     user: "${PUID:-0}:${PGID:-0}"
@@ -27,7 +27,7 @@ services:
   # ports 를 적지 마세요. 건짐만 이 상자를 부를 수 있어야 해요
   login:
     build: ./app/login
-    image: geonjim-login:0.1.0
+    image: geonjim-login:0.2.0
     restart: unless-stopped
     init: true
     read_only: true

@@ -1,5 +1,5 @@
 //! 인스타 공개 글 읽기: 글 페이지(HTML) 안에 박혀 있는 JSON 에서 계정 · 글 · 원본 사진과 영상 주소를 꺼냄.
-//! 글은 로그인하지 않은 브라우저로 열었을 때 보이는 것만 받음. 로그인은 계정의 지난 글 목록을 넘겨 볼 때만 씀.
+//! 글은 로그인하지 않은 브라우저로 엶. 로그인은 계정의 지난 글 목록을 넘겨 볼 때와, 설정에서 켰으면 로그인해야 보이는 글을 열 때만 씀.
 use reqwest::{Client, StatusCode, Url, header, redirect::Policy};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -11,14 +11,15 @@ const NO_ACCOUNT: &str = "계정을 찾을 수 없어요. 이름을 확인해 �
 const NO_POSTS: &str = "아직 글이 없는 계정이에요.";
 const PRIVATE: &str = "비공개 계정이에요. 공개 계정의 글만 받을 수 있어요.";
 const CUT: &str = "읽다가 연결이 끊겼어요. 다시 해 보세요.";
-const LOGIN: &str = "로그인해야 볼 수 있는 글이에요. 지금은 공개 글만 받을 수 있어요.";
+/// 로그인하지 않고 열면 내용이 비어 오는 글 (나이 제한 · 민감한 내용 같은 것)
+pub const LOGIN: &str = "Instagram이 로그인한 사람에게만 보여 주는 글이에요. 설정에서 받도록 켤 수 있어요.";
 /// 로그인하지 않고 볼 수 있는 쪽 수 (한 쪽에 12개). 그다음부터는 로그인 창이 막음
 pub const OPEN_PAGES: usize = 3;
 // 글 목록을 다음 쪽으로 넘기는 요청의 번호. 앞은 로그인 안 한 화면, 뒤는 로그인한 화면이 쓰는 것
 // shortcut: Instagram 이 웹을 고치면 번호가 바뀜, 구독할 때 '페이지 구조가 바뀌어'가 나오면 새 번호로 고치기
 const GUEST: &str = "28904005159232689";
 const MEMBER: &str = "29104886249145907";
-const LOGGED_OUT: &str = "Instagram 로그인이 풀렸어요. 구독 화면에서 다시 로그인해 주세요.";
+const LOGGED_OUT: &str = "Instagram 로그인이 풀렸어요. 설정에서 다시 로그인해 주세요.";
 const REFUSED: &str = "Instagram이 이 계정의 요청을 거절해서, 계정을 지키려고 로그인을 풀었어요. 앱에서 계정에 문제가 없는지 보고 며칠 뒤에 다시 로그인해 주세요.";
 const CHANGED: &str = "Instagram 페이지 구조가 바뀌어 읽지 못했어요. 프로그램을 고쳐야 해요.";
 /// 이 오류가 나오면 돌아서 가지 않고 모두 멈춰 기다림
@@ -150,6 +151,11 @@ pub async fn read(http: &Client, link: &str) -> Result<Post, String> {
     parse(&open(http, &format!("{link}/"), NOT_FOUND, "").await?)
 }
 
+/// 로그인해야 보이는 글을 로그인해서 읽기
+pub async fn read_in(http: &Client, link: &str, key: &Key) -> Result<Post, String> {
+    parse_in(&open(http, &format!("{link}/"), NOT_FOUND, &key.cookie).await?)
+}
+
 pub async fn recent(http: &Client, user: &str) -> Result<Recent, String> {
     profile(&open(http, &format!("{user}/"), NO_ACCOUNT, "").await?)
 }
@@ -252,7 +258,7 @@ async fn open(http: &Client, path: &str, missing: &str, cookie: &str) -> Result<
     match res.status() {
         // 통하지 않는 로그인 값이면 로그인 화면으로 보내거나 제자리에서 맴돎
         s if !cookie.is_empty() && (at.starts_with("/accounts/login") || s.is_redirection()) => return Err(LOGGED_OUT.into()),
-        s if !cookie.is_empty() && (at.starts_with("/accounts/") || at.starts_with("/challenge/") || s.is_client_error()) => return Err(REFUSED.into()),
+        s if !cookie.is_empty() && (at.starts_with("/accounts/") || at.starts_with("/challenge/") || s.is_client_error() && s != StatusCode::NOT_FOUND) => return Err(REFUSED.into()),
         StatusCode::NOT_FOUND => return Err(missing.into()),
         StatusCode::TOO_MANY_REQUESTS => return Err(BLOCKED.into()),
         s if !s.is_success() => return Err(format!("Instagram이 페이지를 내주지 않았어요. ({s})")),
@@ -294,6 +300,21 @@ fn parse(html: &str) -> Result<Post, String> {
     if m.is_null() {
         return Err(LOGIN.into());
     }
+    build(m)
+}
+
+/// 로그인한 화면은 글이 다른 이름의 칸에 들어 있음. 내가 팔로우하는 비공개 계정의 글도 보이지만 받지 않음
+fn parse_in(html: &str) -> Result<Post, String> {
+    let found = embedded(html, "xdt_api__v1__media__shortcode__web_info").ok_or(CHANGED)?;
+    let m = &found["items"][0];
+    match &m["user"]["is_private"] {
+        Value::Bool(true) => Err(PRIVATE.into()),
+        _ if m.is_null() => Err(NOT_FOUND.into()),
+        _ => build(m),
+    }
+}
+
+fn build(m: &Value) -> Result<Post, String> {
     let items = match m["carousel_media"].as_array().filter(|a| !a.is_empty()) {
         Some(all) => all.iter().map(item).collect::<Option<Vec<_>>>(),
         None => item(m).map(|i| vec![i]),
@@ -496,6 +517,19 @@ mod tests {
         let mut bad = post(photo(1));
         bad["if_not_gated_logged_out"]["user"]["username"] = json!("../../etc");
         assert_eq!(parse(&page(bad)).unwrap_err(), CHANGED);
+    }
+
+    #[test]
+    fn reads_what_only_members_see() {
+        let page = |private: bool| {
+            let mut m = post(photo(1))["if_not_gated_logged_out"].take();
+            m["user"]["is_private"] = private.into();
+            format!("<script type=\"application/json\" data-sjs>{}</script>", json!({"data": {"xdt_api__v1__media__shortcode__web_info": {"items": [m]}}}))
+        };
+        let p = parse_in(&page(false)).unwrap();
+        assert_eq!((p.code.as_str(), p.items[0].src.as_str()), ("AbCdEfGhIjK", "https://a.cdninstagram.com/1.jpg"));
+        assert_eq!(parse_in(&page(true)).unwrap_err(), PRIVATE);
+        assert_eq!(parse_in("<html></html>").unwrap_err(), CHANGED);
     }
 
     #[test]

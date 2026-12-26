@@ -88,11 +88,12 @@ h1 svg { width: auto; height: 34px; overflow: visible; stroke-width: 19; stroke-
 nav { position: fixed; inset: auto 0 0; z-index: 3; display: flex; padding: 0 8px env(safe-area-inset-bottom); background: var(--bg); box-shadow: 0 -1px 0 var(--fill2); }
 nav > * { flex: 1; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11.5px; line-height: 1.2; }
 nav svg { box-sizing: content-box; width: 23px; height: 23px; padding: 5px 17px; border-radius: 17px; transition: background-color .15s; }
+@media (max-width: 767px) { nav [data-to="log"] { display: none; } nav svg { padding: 5px 13px; } } /* 휴대폰은 여섯 칸까지. 기록은 설정에서 */
 nav [aria-current] { font-weight: 700; }
 nav [aria-current] svg { background: var(--water); color: var(--water-ink); }
 
 /* 물가: 하늘(해 · 달), 물결, 그 아래 주소 칸. 건진 사진은 두 물결 사이에서 올라옴 */
-body:is([data-page="all"], [data-page="account"], [data-page^="album"], [data-page="about"]) #side { display: none; }
+body:is([data-page="all"], [data-page="account"], [data-page^="album"], [data-page="log"], [data-page="settings"], [data-page="about"]) #side { display: none; }
 #side { isolation: isolate; }
 #pond { position: relative; height: 70px; margin-top: -70px; pointer-events: none; }
 #pond::before, #pond::after { content: ""; position: absolute; z-index: 1; inset: auto 0 5px; height: 14px; background: var(--far); mask: var(--wave) 38px 0; }
@@ -135,6 +136,11 @@ body:is([data-page="all"], [data-page="account"], [data-page^="album"], [data-pa
 .job button { min-height: 44px; margin: -8px 0; padding: 0 4px; font-weight: 650; color: var(--go); }
 .job.bad b { color: var(--bad); }
 .job.bad span { flex: 1; min-width: 0; }
+.job.bad ul { max-height: 232px; overflow: auto; overscroll-behavior: contain; } /* 많아도 다섯 줄 남짓만 자리를 씀 */
+.job.bad li a { display: flex; align-items: center; gap: 10px; min-height: 44px; box-shadow: 0 -1px 0 var(--fill2); }
+.job.bad li :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job.bad li b { flex: 0 1 auto; color: inherit; }
+.job.bad li svg { width: 17px; height: 17px; }
 progress { display: block; width: 100%; height: 8px; margin-top: 5px; appearance: none; border: 0; border-radius: 4px; overflow: hidden; background: var(--fill2); }
 progress::-webkit-progress-bar { background: var(--fill2); }
 progress::-webkit-progress-value { background: var(--go); border-radius: 4px; transition: width .3s; }
@@ -170,6 +176,8 @@ body[data-page="all"] .band { margin-inline: 0; }
 .band::after { z-index: 0; inset: calc(var(--sky) - 13px) 0 0; height: auto; border-radius: inherit; background: var(--water); mask: var(--wave) 0 0, linear-gradient(#000 0 0) 0 15px no-repeat; }
 .band > svg { position: absolute; z-index: -1; right: 24px; top: calc(var(--sky) - 56px); width: 168px; height: 57px; }
 .band > svg:has([href$="fish"]) { top: calc(var(--sky) - 42px); width: 84px; height: 50px; rotate: 14deg; }
+.band > svg:has([href$="float"]) { right: 40px; top: calc(var(--sky) - 46px); width: 32px; height: 62px; rotate: 8deg; }
+.band > svg:has([href$="shell"]) { right: 34px; top: calc(var(--sky) - 42px); width: 54px; height: 49px; rotate: -10deg; }
 .band > svg:has([href$="bottle"]) { right: 150px; top: calc(var(--sky) - 58px); width: 42px; height: 72px; rotate: 16deg; }
 .band .title { position: relative; z-index: 1; justify-content: flex-start; gap: 10px; min-height: 44px; margin: 0; }
 .band small { flex: 1; font-size: 14.5px; font-variant-numeric: tabular-nums; }
@@ -268,7 +276,7 @@ body[data-page="albums"] main { padding: 0 var(--side); }
 .shelf :is(b, small) { padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 구독 */
-body[data-page="subs"] main { padding: 0 var(--side); }
+body:is([data-page="subs"], [data-page="log"], [data-page="settings"]) main { padding: 0 var(--side); }
 .title { display: flex; align-items: center; justify-content: space-between; margin: 22px 0 8px; }
 .title h2 { font-size: 27px; }
 .subs { --s: 46px; }
@@ -288,7 +296,20 @@ label.auto { cursor: pointer; }
 .auto input::before { content: ""; display: block; width: 26px; height: 26px; margin: 3px; border-radius: 50%; background: #fff; transition: translate .15s; }
 .auto input:checked { background: var(--go); }
 .auto input:checked::before { translate: 20px 0; }
+.auto > svg { width: 20px; height: 20px; color: var(--mute); }
+.auto input:disabled { opacity: .45; cursor: default; }
 #mini { display: none; }
+
+/* 기록: 때 · 계정과 일어난 일 · 다시 */
+.log h2 { margin: 20px 0 4px; font-size: 21px; }
+.log h2:first-child { margin-top: 4px; }
+.line { display: flex; align-items: flex-start; gap: 14px; min-height: 48px; padding: 12px 0; box-shadow: 0 1px 0 var(--fill2); }
+.line time { flex: none; width: 42px; color: var(--mute); font-variant-numeric: tabular-nums; }
+.line p { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 10px; }
+.line .post { display: flex; align-items: center; gap: 5px; min-height: 32px; margin-bottom: -6px; color: var(--go); font-weight: 600; }
+.line .post svg { width: 15px; height: 15px; }
+.line.bad span { flex-basis: 100%; color: var(--bad); }
+.line .icon { margin: -10px -8px -10px 0; color: var(--mute); }
 
 /* 소개 */
 body[data-page="about"] main { padding: 0 var(--side); }
@@ -406,7 +427,7 @@ body:has(dialog[open]) { overflow: hidden; }
   h1 { margin: 0 auto; }
   nav { inset: 0 auto 0 0; width: var(--rail); flex-direction: column; gap: 8px; padding: 100px 8px 20px; box-shadow: none; }
   nav > * { flex: none; min-height: 66px; border-radius: 18px; font-size: 12.5px; }
-  #side, .people, .feed, body:is([data-page="subs"], [data-page="about"]) main, body[data-page="about"] footer { width: 100%; max-width: 500px; margin-inline: auto; padding-inline: 0; }
+  #side, .people, .feed, body:is([data-page="subs"], [data-page="log"], [data-page="settings"], [data-page="about"]) main, body[data-page="about"] footer { width: 100%; max-width: 500px; margin-inline: auto; padding-inline: 0; }
   #pond { height: 92px; margin-top: 0; }
   #sun { right: 24%; width: 38px; height: 38px; bottom: calc(-8px + var(--up, .5) * (100% - 34px)); }
   #catch { left: 38%; }
@@ -509,8 +530,8 @@ body:has(dialog[open]) { overflow: hidden; }
   .people::after { top: calc(var(--sky) - 13px); background: var(--water); mask-position: 0 0; }
   .people .strip { padding-inline: 14px; }
   .people .turn { top: 82px; }
-  body[data-page="subs"] main { max-width: 940px; }
-  body[data-page="subs"] main > :not(.band) { max-width: 620px; margin-inline: auto; }
+  body:is([data-page="subs"], [data-page="log"], [data-page="settings"]) main { max-width: 940px; }
+  body:is([data-page="subs"], [data-page="log"], [data-page="settings"]) main > :not(.band) { max-width: 620px; margin-inline: auto; }
   #mini .subs { --s: 44px; }
   #mini .title { margin: 0 0 2px !important; }
   #mini h2 { font-size: 21px; }
